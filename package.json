@@ -39,7 +39,7 @@
     "crypto-js": "^4.2.0",
     "framer-motion": "^14.14.0",
     "he": "^2.0.0",
-    "hls.js": "^1.7.4",
+    "hls.js": "^1.7.5",
     "lucide-react": "^1.87.0",
     "media-icons": "^1.1.5",
     "next": "^16.5.1",
