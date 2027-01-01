@@ -96,7 +96,7 @@ export async function POST(request: NextRequest) {
       const entry = config.UserConfig.Users.find((u) => u.username === username);
       if (entry) {
         entry.sessionVersion = (entry.sessionVersion ?? 0) + 1;
-        const st: any = getStorage();
+        const st = getStorage();
         if (st && typeof st.setAdminConfig === 'function') {
           await st.setAdminConfig(config);
           invalidateConfigCache();
