@@ -14,3 +14,6 @@ pnpm-lock.yaml
 # 构建禁用 PWA 生成时会直接部署这份过期 SW。
 public/sw.js
 public/workbox-*.js
+
+.env*
+!.env.example
