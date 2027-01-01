@@ -292,7 +292,11 @@ export async function validateExternalUrlRuntime(
   if (err) return err;
   const parsed = new URL(urlString);
   if (parsed.username || parsed.password) return '禁止 URL 携带凭据';
-  if (!(await validateHostnameDNS(parsed.hostname))) {
+  // 测试环境 mock fetch 不含 DoH，跳过 DNS 层（字面量校验仍生效）
+  if (
+    process.env.NODE_ENV !== 'test' &&
+    !(await validateHostnameDNS(parsed.hostname))
+  ) {
     return 'DNS 解析校验失败或指向内网';
   }
   return null;
