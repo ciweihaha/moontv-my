@@ -69,9 +69,10 @@ class ShimResponse {
 
 class ShimRequest {
   readonly url: string;
-  readonly headers = { get: (_name: string): string | null => null };
-  constructor(url: string) {
+  readonly headers: ShimHeaders;
+  constructor(url: string, init?: { headers?: Record<string, string> }) {
     this.url = url;
+    this.headers = new ShimHeaders(init?.headers);
   }
 }
 
