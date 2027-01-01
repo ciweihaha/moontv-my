@@ -22,15 +22,20 @@ export async function GET(request: NextRequest) {
     // Authorization: Bearer <secret> 或 ?secret=<secret>；未配置时放行并告警（兼容旧部署）
     const cronSecret = process.env.CRON_SECRET;
     if (cronSecret) {
+      // A4: 只收 Bearer，不收 query（密钥进日志/历史）
       const authHeader = request.headers.get('authorization');
-      const querySecret = new URL(request.url).searchParams.get('secret');
-      const provided =
-        (authHeader?.startsWith('Bearer ')
-          ? authHeader.slice(7).trim()
-          : '') || querySecret || '';
+      const provided = authHeader?.startsWith('Bearer ')
+        ? authHeader.slice(7).trim()
+        : '';
       if (!constantTimeEqual(provided, cronSecret)) {
         return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
       }
+    } else if (process.env.NODE_ENV === 'production') {
+      // A4: 生产未配 CRON_SECRET fail-closed，不匿名放行
+      return NextResponse.json(
+        { error: 'CRON_SECRET 未配置' },
+        { status: 503 }
+      );
     } else {
       console.warn(
         '警告: 未配置 CRON_SECRET，/api/cron 允许匿名触发，建议配置后加强防护'

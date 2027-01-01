@@ -39,11 +39,12 @@ async function generateAuthCookie(
   username?: string,
   password?: string,
   role?: 'owner' | 'admin' | 'user',
-  includePassword = false
+  includePassword = false,
+  sv = 0
 ): Promise<string> {
   const roleValue = role || 'user';
   const timestamp = Date.now();
-  const authData: any = { role: roleValue, timestamp };
+  const authData: any = { role: roleValue, timestamp, sv };
 
   // P1-3: includePassword 已废弃（不再存明文密码），保留参数以兼容调用方
   void includePassword;
@@ -52,7 +53,7 @@ async function generateAuthCookie(
   if (username && getSessionSecret()) {
     authData.username = username;
     // AUDIT-R3: 对规范化会话数据整体签名
-    const signData = buildSessionSignData(username, roleValue, timestamp);
+    const signData = buildSessionSignData(username, roleValue, timestamp, sv);
     authData.signature = await generateSignature(signData, getSessionSecret());
   } else if (getSessionSecret()) {
     // P1-3: localstorage 模式：对固定标识签名，不存明文密码
@@ -166,8 +167,15 @@ export async function POST(req: NextRequest) {
 
     const config = await getConfig();
     const user = config.UserConfig.Users.find((u) => u.username === username);
+    // A3: 配置条目为账号真源，无条目（孤儿账号）不登录
+    if (!user) {
+      return NextResponse.json(
+        { error: '用户名或密码错误' },
+        { status: 401 }
+      );
+    }
     // L2: 封禁与密码错误返回同一文案，防用户名/封禁状态枚举
-    if (user && user.banned) {
+    if (user.banned) {
       return NextResponse.json(
         { error: '用户名或密码错误' },
         { status: 401 }
@@ -189,8 +197,9 @@ export async function POST(req: NextRequest) {
       const cookieValue = await generateAuthCookie(
         username,
         password,
-        user?.role || 'user',
-        false
+        user.role || 'user',
+        false,
+        user.sessionVersion ?? 0
       ); // 数据库模式不包含 password
       const expires = new Date();
       expires.setDate(expires.getDate() + 7); // 7天过期

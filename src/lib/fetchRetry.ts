@@ -14,7 +14,11 @@
  * 注意：仅用于幂等 GET 请求。
  */
 
+import { validateExternalUrlRuntime } from './ssrf';
+
 export interface FetchRetryOptions {
+  /** B1: 运行时 SSRF 校验（逐跳复验+DoH），上游源请求开启 */
+  ssrfGuard?: boolean;
   /** 单次尝试超时毫秒，默认 8000 */
   timeoutMs?: number;
   /** 重试次数，默认 1（共 2 次尝试） */
@@ -100,7 +104,35 @@ export async function fetchWithRetry(
     };
 
     try {
-      const response = await fetch(url, { ...init, signal: controller.signal });
+      // B1: ssrfGuard 时手动跟随重定向，逐跳做运行时校验（字面量+DoH），
+      // 防上游 302 到内网/元数据或 DNS 重绑定。最多 5 跳。
+      let response: Response;
+      if (options.ssrfGuard) {
+        let current = url;
+        for (let hop = 0; ; hop++) {
+          const err = await validateExternalUrlRuntime(current);
+          if (err) throw new Error(`SSRF 校验拒绝: ${err}`);
+          response = await fetch(current, {
+            ...init,
+            signal: controller.signal,
+            redirect: 'manual',
+          });
+          const loc = response.headers.get('location');
+          if (
+            response.status >= 300 &&
+            response.status < 400 &&
+            loc &&
+            hop < 5
+          ) {
+            try { await response.body?.cancel(); } catch { /* ignore */ }
+            current = new URL(loc, current).toString();
+            continue;
+          }
+          break;
+        }
+      } else {
+        response = await fetch(url, { ...init, signal: controller.signal });
+      }
 
       if (response.ok || !isRetryable(null, response)) {
         if (!response.body) {

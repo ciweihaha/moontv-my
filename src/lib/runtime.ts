@@ -3,7 +3,7 @@ export const config = {
   "cache_time": 9200,
   "api_site": {
     "agg": {
-      "api": "https://ysp.ciweihaha.win/agg",
+      "api": "https://ysp.ciweihaha.dpdns.org/agg",
       "name": "多站合一"
     }
   }

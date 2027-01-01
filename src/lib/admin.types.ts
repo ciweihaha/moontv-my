@@ -23,6 +23,7 @@ export interface AdminConfig {
       username: string;
       role: 'user' | 'admin' | 'owner';
       banned?: boolean;
+      sessionVersion?: number;
     }[];
   };
   SourceConfig: {

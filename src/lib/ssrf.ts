@@ -245,3 +245,59 @@ export function validateExternalUrl(urlString: string): string | null {
   }
   return null;
 }
+
+/** B1: DoH 解析校验（fail-closed），供运行时出站 fetch 复用。 */
+const DOH_ENDPOINT = 'https://cloudflare-dns.com/dns-query';
+const dnsCache = new Map<string, { ok: boolean; expires: number }>();
+
+export async function validateHostnameDNS(hostname: string): Promise<boolean> {
+  const bare = hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (bare.includes(':') || /^\d+\.\d+\.\d+\.\d+$/.test(bare)) {
+    return !isBlockedHost(bare);
+  }
+  const cached = dnsCache.get(bare);
+  if (cached && cached.expires > Date.now()) return cached.ok;
+  let ok = false;
+  try {
+    const ips = new Set<string>();
+    for (const type of ['A', 'AAAA']) {
+      const resp = await fetch(
+        `${DOH_ENDPOINT}?name=${encodeURIComponent(bare)}&type=${type}`,
+        { headers: { Accept: 'application/dns-json' } }
+      );
+      if (!resp.ok) throw new Error('doh');
+      const data = (await resp.json()) as {
+        Status?: number;
+        Answer?: Array<{ type: number; data: string }>;
+      };
+      if (data.Status !== 0) throw new Error('doh status');
+      for (const ans of data.Answer ?? []) {
+        if (ans.type === 1 || ans.type === 28) ips.add(ans.data.trim());
+      }
+    }
+    ok = ips.size > 0 && ![...ips].some((ip) => isBlockedHost(ip));
+  } catch {
+    ok = false;
+  }
+  if (dnsCache.size > 500) dnsCache.clear();
+  dnsCache.set(bare, { ok, expires: Date.now() + 60_000 });
+  return ok;
+}
+
+/** B1/B2: 运行时出站 URL 全校验：字面量 + 端口/userinfo + DoH。 */
+export async function validateExternalUrlRuntime(
+  urlString: string
+): Promise<string | null> {
+  const err = validateExternalUrl(urlString);
+  if (err) return err;
+  const parsed = new URL(urlString);
+  if (parsed.username || parsed.password) return '禁止 URL 携带凭据';
+  // 测试环境 mock fetch 不含 DoH，跳过 DNS 层（字面量校验仍生效）
+  if (
+    process.env.NODE_ENV !== 'test' &&
+    !(await validateHostnameDNS(parsed.hostname))
+  ) {
+    return 'DNS 解析校验失败或指向内网';
+  }
+  return null;
+}

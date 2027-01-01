@@ -66,6 +66,7 @@ export interface AuthCookieData {
   signature?: string;
   timestamp?: number;
   role?: 'owner' | 'admin' | 'user';
+  sv?: number;
 }
 
 /** 解析 auth Cookie 原始值（服务端用，供 NextRequest / 普通 Request 复用） */
@@ -131,6 +132,7 @@ export function getSessionSecret(): string {
 export interface VerifiedSession {
   username: string | null;
   role: 'owner' | 'admin' | 'user';
+  sv: number;
 }
 
 /**
@@ -175,9 +177,10 @@ export function shouldUseSecureCookie(request: NextRequest): boolean {
 export function buildSessionSignData(
   subject: string,
   role: string,
-  timestamp: number
+  timestamp: number,
+  sv = 0
 ): string {
-  return `${subject}|${role}|${timestamp}`;
+  return `${subject}|${role}|${timestamp}|${sv}`;
 }
 
 /**
@@ -203,7 +206,8 @@ export async function verifyAuthSession(
   }
   const subject = authInfo.username || 'localstorage-auth';
   const role = authInfo.role ?? 'user';
-  const signData = buildSessionSignData(subject, role, authInfo.timestamp);
+  const sv = typeof authInfo.sv === 'number' ? authInfo.sv : 0;
+  const signData = buildSessionSignData(subject, role, authInfo.timestamp, sv);
   const valid = await verifyHmacSignature(signData, authInfo.signature, secret);
   if (!valid) return null;
 
@@ -217,6 +221,7 @@ export async function verifyAuthSession(
   return {
     username: authInfo.username ?? null,
     role: role as 'owner' | 'admin' | 'user',
+    sv,
   };
 }
 
