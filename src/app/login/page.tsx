@@ -111,7 +111,8 @@ function LoginPageClient() {
         // AUDIT-R2: 登录成功后预热客户端会话（用户名/角色走服务端验证接口，
         // Cookie 为 HttpOnly，JS 不可读）
         await fetchSessionInfo().catch(() => null);
-        const redirect = searchParams.get('redirect') || '/';
+        const rawRedirect = searchParams.get('redirect') || '/';
+        const redirect = /^\/(?!\/)/.test(rawRedirect) ? rawRedirect : '/';
         router.replace(redirect);
       } else if (res.status === 401) {
         setError('密码错误');
@@ -141,7 +142,8 @@ function LoginPageClient() {
 
       if (res.ok) {
         await fetchSessionInfo().catch(() => null);
-        const redirect = searchParams.get('redirect') || '/';
+        const rawRedirect = searchParams.get('redirect') || '/';
+        const redirect = /^\/(?!\/)/.test(rawRedirect) ? rawRedirect : '/';
         router.replace(redirect);
       } else {
         const data = await res.json().catch(() => ({}));
