@@ -213,7 +213,7 @@ export async function searchFromApiWithOutcome(
     const response = await fetchWithRetry(
       apiUrl,
       { headers: API_CONFIG.search.headers, signal },
-      { timeoutMs: 8000, retries: 1 }
+      { timeoutMs: 8000, retries: 1, ssrfGuard: true }
     );
 
     // R3: 响应头 content-length 只是快速预检；分块传输时头部缺失，
@@ -281,7 +281,7 @@ export async function searchFromApiWithOutcome(
             const pageResponse = await fetchWithRetry(
               pageUrl,
               { headers: API_CONFIG.search.headers, signal },
-              { timeoutMs: 8000, retries: 1 }
+              { timeoutMs: 8000, retries: 1, ssrfGuard: true }
             );
 
             // R3: 响应头预检 + 读取时硬上限（防分块传输绕过）
@@ -400,7 +400,7 @@ export async function getDetailFromApi(
   const response = await fetchWithRetry(
     detailUrl,
     { headers: API_CONFIG.detail.headers, signal },
-    { timeoutMs: 10000, retries: 1 }
+    { timeoutMs: 10000, retries: 1, ssrfGuard: true }
   );
 
   // R3: 响应头预检（详情 2MB 上限）+ 读取时硬上限（防分块传输绕过）
@@ -523,7 +523,7 @@ async function handleSpecialSourceDetail(
   const response = await fetchWithRetry(
     detailUrl,
     { headers: API_CONFIG.detail.headers, signal },
-    { timeoutMs: 10000, retries: 1 }
+    { timeoutMs: 10000, retries: 1, ssrfGuard: true }
   );
 
   // R3: 响应头预检（详情 2MB 上限）+ 读取时硬上限（防分块传输绕过）
