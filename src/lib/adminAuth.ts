@@ -82,6 +82,11 @@ export async function requireAdmin(
   }
 
   const userEntry = config.UserConfig.Users.find((u) => u.username === username);
+  // A1: 封禁或会话版本过期（封禁/改密/角色变更递增）即时吊销
+  if (userEntry?.banned) return fail('Forbidden: 账号已被封禁', 403);
+  if (userEntry && (userEntry.sessionVersion ?? 0) !== session.sv) {
+    return fail('Unauthorized', 401);
+  }
   if (userEntry && userEntry.role === 'admin') {
     return { user: { username, role: 'admin' }, config, error: null };
   }
