@@ -2,7 +2,9 @@
 
 import { NextRequest, NextResponse } from 'next/server';
 
+import { getConfig, invalidateConfigCache } from '@/lib/config';
 import { db, getStorage } from '@/lib/db';
+import { ADMIN_CONFIG_LOCK_KEY, withLock } from '@/lib/mutex';
 import { checkRateLimit, getClientIp } from '@/lib/rateLimit';
 import { IStorage } from '@/lib/types';
 import { requireUser } from '@/lib/userAuth';
@@ -85,10 +87,26 @@ export async function POST(request: NextRequest) {
       );
     }
 
-    // 修改密码
+    // 修改密码；A1: 同步递增 sessionVersion 吊销全部旧会话（含当前），
+    // 配置写在锁内串行化，避免整表覆盖复活权限（A3）。
     await storage.changePassword(username, newPassword);
+    await withLock(ADMIN_CONFIG_LOCK_KEY, async () => {
+      invalidateConfigCache();
+      const config = await getConfig();
+      const entry = config.UserConfig.Users.find((u) => u.username === username);
+      if (entry) {
+        entry.sessionVersion = (entry.sessionVersion ?? 0) + 1;
+        const st: any = getStorage();
+        if (st && typeof st.setAdminConfig === 'function') {
+          await st.setAdminConfig(config);
+          invalidateConfigCache();
+        }
+      }
+    });
 
-    return NextResponse.json({ ok: true });
+    const response = NextResponse.json({ ok: true });
+    response.cookies.set('auth', '', { path: '/', maxAge: 0 });
+    return response;
   } catch (error) {
     // SEC-R2: 不向客户端泄露内部错误原文
     console.error('修改密码失败:', error);
