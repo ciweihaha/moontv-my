@@ -75,8 +75,8 @@ const ALLOWED_IMAGE_HOSTNAMES = new Set([
   'hongniuzyimage.com',
   'ynztctv.com',
   // 2026-10-31 新增：自建聚合服务域名（部分数据源的 vod_pic 已封装为聚合站图片代理 URL）
-  'ysp.ciweihaha.win',
-  'live.ciweihaha.win',
+  'ysp.ciweihaha.dpdns.org',
+  'live.ciweihaha.dpdns.org',
 ]);
 
 // 允许的图片 Content-Type
@@ -375,6 +375,13 @@ async function validateUrlForFetch(
   }
   if (isBlockedHost(parsed.hostname)) {
     return { ok: false, error: 'Blocked host', status: 403 };
+  }
+  // B2: 拒绝 userinfo 与非标准端口，防白名单主机非标端口探活
+  if (parsed.username || parsed.password) {
+    return { ok: false, error: 'URL credentials not allowed', status: 403 };
+  }
+  if (parsed.port && parsed.port !== '80' && parsed.port !== '443') {
+    return { ok: false, error: 'Non-standard port not allowed', status: 403 };
   }
   // AUDIT-R5 P1: DNS 解析结果检查（2026-10-19 方案 B：未知拒绝，仅全公网记录放行）
   // round2 F1: edge allowlist, fail-closed, before DNS/fetch.
