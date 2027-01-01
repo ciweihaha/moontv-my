@@ -46,11 +46,12 @@ async function generateAuthCookie(username: string): Promise<string> {
     role: 'user',
     username,
     timestamp,
+    sv: 0,
   };
 
   // 使用会话密钥对规范化会话数据整体签名
   const signingKey = getSessionSecret();
-  const signData = buildSessionSignData(username, 'user', timestamp);
+  const signData = buildSessionSignData(username, 'user', timestamp, 0);
   const signature = await generateSignature(signData, signingKey);
   authData.signature = signature;
 
