@@ -6,6 +6,9 @@ const nextConfig = {
   },
 
   reactStrictMode: false,
+  poweredByHeader: false,
+  // C6: Docker 构建需要 standalone 输出（Dockerfile COPY .next/standalone）
+  ...(process.env.DOCKER_ENV === 'true' ? { output: 'standalone' } : {}),
 
   // R5-S1: 安全响应头（防点击劫持、MIME 嗅探）
   async headers() {
@@ -14,6 +17,7 @@ const nextConfig = {
         source: '/:path*',
         headers: [
           { key: 'X-Frame-Options', value: 'SAMEORIGIN' },
+          { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'strict-origin-when-cross-origin' },
           {
