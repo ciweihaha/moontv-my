@@ -170,6 +170,7 @@ async function handleUserPost(
             }
           }
           targetEntry.banned = true;
+          targetEntry.sessionVersion = (targetEntry.sessionVersion ?? 0) + 1;
           break;
         }
         case 'unban': {
@@ -188,6 +189,7 @@ async function handleUserPost(
             }
           }
           targetEntry.banned = false;
+          targetEntry.sessionVersion = (targetEntry.sessionVersion ?? 0) + 1;
           break;
         }
         case 'setAdmin': {
@@ -210,6 +212,7 @@ async function handleUserPost(
             );
           }
           targetEntry.role = 'admin';
+          targetEntry.sessionVersion = (targetEntry.sessionVersion ?? 0) + 1;
           break;
         }
         case 'cancelAdmin': {
@@ -232,6 +235,7 @@ async function handleUserPost(
             );
           }
           targetEntry.role = 'user';
+          targetEntry.sessionVersion = (targetEntry.sessionVersion ?? 0) + 1;
           break;
         }
         case 'changePassword': {
@@ -277,6 +281,7 @@ async function handleUserPost(
           }
 
           await storage.changePassword(targetUsername!, targetPassword);
+          targetEntry.sessionVersion = (targetEntry.sessionVersion ?? 0) + 1;
           break;
         }
         case 'deleteUser': {
