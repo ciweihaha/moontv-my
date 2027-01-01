@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 
 import { getAuthInfoFromCookie, verifyAuthSession } from '@/lib/auth';
+import { getConfig } from '@/lib/config';
 
 /**
  * M1: 用户数据路由统一鉴权助手。
@@ -46,6 +47,24 @@ export async function requireUser(
   }
   if (!session || session.username !== authInfo.username) {
     return fail('Unauthorized', 401);
+  }
+
+  // A1/A3: DB 模式下配置条目为账号真源：条目不存在（已删除/孤儿）、
+  // 已封禁、或会话版本过期（封禁/改密递增）一律吊销。owner 走 env。
+  const storageType = process.env.NEXT_PUBLIC_STORAGE_TYPE || 'localstorage';
+  if (storageType !== 'localstorage' && authInfo.username !== process.env.USERNAME) {
+    let entry;
+    try {
+      const config = await getConfig();
+      entry = config.UserConfig.Users.find((u) => u.username === authInfo.username);
+    } catch {
+      return fail('Unauthorized', 401);
+    }
+    if (!entry) return fail('Unauthorized', 401);
+    if (entry.banned) return fail('Forbidden: 账号已被封禁', 403);
+    if ((entry.sessionVersion ?? 0) !== session.sv) {
+      return fail('Unauthorized', 401);
+    }
   }
 
   return { username: authInfo.username, error: null };
